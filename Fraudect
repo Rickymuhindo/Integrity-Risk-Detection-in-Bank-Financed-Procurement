@@ -1,0 +1,115 @@
+# src/ingest_media.py
+import pandas as pd
+import requests
+
+def fetch_news(api_key, query="corruption procurement", language="en", page_size=100):
+    url = f"https://newsapi.org/v2/everything?q={query}&language={language}&pageSize={page_size}&apiKey={api_key}"
+    response = requests.get(url)
+    data = response.json()
+    articles = data.get("articles", [])
+    return pd.DataFrame([{"title": a["title"], "content": a["content"]} for a in articles])
+mkdir -p data
+import pandas as pd
+
+data = {
+    "content": [
+        "Procurement official involved in bid rigging scandal",
+        "Local construction completed successfully without incident",
+        "Allegations of bribery in recent road contract tender",
+        "Routine infrastructure report published"
+    ],
+    "label": [1, 0, 1, 0]
+}
+
+df = pd.DataFrame(data)
+df.to_csv("data/adverse_media.csv", index=False)
+
+os.makedirs("models", exist_ok=True)  # Creates the directory if it doesn't exist
+import os
+import pandas as pd
+from sklearn.pipeline import Pipeline
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+import joblib
+
+# Synthetic training data
+df = pd.DataFrame({
+    "content": [
+        "Corruption discovered in tendering process",
+        "Construction delays caused by rain",
+        "Procurement fraud exposed by auditors",
+        "Government launches transparency portal"
+    ],
+    "label": [1, 0, 1, 0]
+})
+
+# Create models directory if it doesn't exist
+os.makedirs("models", exist_ok=True)
+
+# Build and train the model pipeline
+pipeline = Pipeline([
+    ("tfidf", TfidfVectorizer(max_features=500)),
+    ("clf", LogisticRegression())
+])
+
+pipeline.fit(df["content"], df["label"])
+
+# Save the model
+joblib.dump(pipeline, "models/nlp_classifier.pkl")
+pipeline = joblib.load("models/nlp_classifier.pkl")
+# src/image_classifier.py
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Conv2D, MaxPooling2D, Dense, Flatten
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
+
+def train_satellite_classifier():
+    datagen = ImageDataGenerator(rescale=1./255, validation_split=0.2)
+
+    train_data = datagen.flow_from_directory(
+        'data/satellite_images',
+        target_size=(128, 128),
+        class_mode='binary',
+        subset='training'
+    )
+
+    val_data = datagen.flow_from_directory(
+        'data/satellite_images',
+        target_size=(128, 128),
+        class_mode='binary',
+        subset='validation'
+    )
+
+    model = Sequential([
+        Conv2D(32, (3,3), activation='relu', input_shape=(128,128,3)),
+        MaxPooling2D(2,2),
+        Flatten(),
+        Dense(64, activation='relu'),
+        Dense(1, activation='sigmoid')
+    ])
+
+    model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
+    model.fit(train_data, validation_data=val_data, epochs=5)
+
+    model.save('models/image_model.h5')
+# src/detect_risks.py
+import joblib
+import pandas as pd
+
+nlp_model = joblib.load("models/nlp_classifier.pkl")
+
+def score_articles(df):
+    df["risk_score"] = nlp_model.predict_proba(df["content"])[:, 1]
+    df["flagged"] = df["risk_score"] > 0.7
+    return df[["title", "risk_score", "flagged"]]
+# src/ingest_media.py content here
+def fetch_news():
+    return "Fake news loaded"
+
+# src/detect_risks.py content here
+def score_articles(data):
+    return f"Scoring data: {data}"
+
+# Main logic
+news = fetch_news()
+result = score_articles(news)
+print(result)
